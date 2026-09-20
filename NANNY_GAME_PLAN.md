@@ -149,7 +149,8 @@ A cute game about babies may be seen as appealing to children, which triggers st
 - [x] Unity Hub + Unity Editor (Personal, free)
 - [ ] **Android Build Support** module (Unity Hub → Installs → Add modules), including **OpenJDK** and **Android SDK & NDK Tools**
 - [ ] Code editor — Visual Studio or VS Code
-- [ ] GitHub account + GitHub Desktop (backups) — add a **Unity .gitignore**
+- [x] GitHub repo cloned to `Documents/repos/Nanny-Inc` with a Unity .gitignore
+- [x] Unity project created in the repo folder
 - [ ] Android phone with **Developer Options + USB debugging** on
 - [ ] **DOTween** (free, Unity Asset Store) — animations/juice
 - [ ] **Android Logcat** package (Unity Package Manager) — error logs from phone
@@ -168,6 +169,8 @@ A cute game about babies may be seen as appealing to children, which triggers st
 - [ ] AdMob account (or Unity LevelPlay)
 - [ ] GDPR consent popup (Google UMP) — required in the EU
 - [ ] Privacy policy web page
+- [ ] Google Play Games Services + Saved Games (cloud save)
+- [ ] Firebase: Analytics, Crashlytics, Remote Config
 - [ ] 12+ testers for the closed test
 
 ---
@@ -226,7 +229,7 @@ A cute game about babies may be seen as appealing to children, which triggers st
 |---|---|
 | 1–2 | Design doc + economy spreadsheet |
 | 3–8 | Prototype: 1 house, placeholder art. Test if it's fun. |
-| 9–14 | Real art, juice, chests, gems, ads, saving, offline earnings, 2–3 houses |
+| 9–14 | Real art, juice, chests, gems, ads, saving, offline earnings, cloud save, analytics, 2–3 houses |
 | 15–16 | Closed test (12+ testers, 14 days), fix and balance |
 | Launch | Then add a new house/city or alien event every 2–4 weeks |
 
@@ -255,7 +258,66 @@ Realistic total: **3–5 months part-time** for one person.
 
 ---
 
-## 17. Next Steps
+## 17. Backend & Online Services
+
+Google Play only hosts the app and handles downloads and payments. **This game needs no server of its own.**
+
+| Thing | Where it lives | Who handles it |
+|---|---|---|
+| App download & updates | Google Play | Google |
+| Player progress (coins, gems, items) | On the phone + cloud save (see section 18) | Our code |
+| Offline earnings | Calculated on the phone from the time the player left | Our code |
+| Ads | AdMob servers | Google |
+| Purchases | Google Play Billing | Google takes payment; our code gives the reward |
+
+### Free services to add
+- **Cloud save** — Google Play Games Services (section 18)
+- **Analytics** — Firebase or Unity Analytics: retention, where players quit, ad views
+- **Crash reports** — Firebase Crashlytics (+ Play Console vitals)
+- **Remote Config** — Firebase: change balance/prices or start an alien event **without an app update**
+
+### Still my job after launch
+- Fix bugs and crashes, reply to reviews
+- Keep up with Google's yearly **target Android version** requirement
+- Keep privacy policy, Data Safety form and ad settings up to date
+- **Back up the keystore** (lost keystore = no more updates)
+- Clock cheating (changing phone time for offline earnings) — mostly harmless in single-player; add an online time check only if it hurts purchases
+
+A real backend is only needed for leaderboards, trading, multiplayer, etc. — not planned.
+
+---
+
+## 18. Cloud Save (recover progress after reinstall)
+
+**Requirement:** if a player deletes the game, reinstalling must restore their progress.
+
+**Solution:** Google Play Games Services — **Saved Games** (free, tied to the player's Google account).
+
+### Player experience
+1. Install → signed in to Play Games automatically
+2. Play → progress saved to their Google account in the background
+3. Delete game / new phone → reinstall → signed in → **progress restored**
+
+### How the code works
+- **Save locally** often (every few seconds / on important actions) — protects against crashes
+- **Upload to cloud** every few minutes and when the app is paused or closed
+- **On startup:** load local and cloud saves, **keep the one with more progress** (total lifetime earnings, then newest timestamp) — also handles players with two phones
+- **Not signed in?** Settings shows a "Cloud save – Sign in" button + a gentle reminder
+- Save data format: one JSON object with a `saveVersion` number (so future updates can migrate old saves)
+
+### Setup steps
+1. Add the **Google Play Games plugin for Unity** (Google's GitHub)
+2. Play Console → **Play Games Services** → set up for the app → enable **Saved Games**
+3. Add the app's **SHA-1 fingerprints** (upload key + Play App Signing key) to the credentials
+4. Update the **Data Safety** form (game progress stored in the cloud)
+
+**When:** after the prototype, **before launch** (needs the $25 Play Console account). Adding it later would mean early players lose progress.
+
+**Alternatives:** Firebase / Unity Cloud Save (still need a login — more work, same result). Android Auto Backup = extra safety net only, not reliable.
+
+---
+
+## 19. Next Steps
 
 1. Finish the setup checklist (section 11)
 2. Write the design doc: all stations, houses, cities, items, pets, events
