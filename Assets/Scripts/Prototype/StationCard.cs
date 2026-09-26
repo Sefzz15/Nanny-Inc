@@ -15,6 +15,7 @@ namespace NannyInc.Prototype
         readonly Station _station;
         readonly Wallet _wallet;
         readonly Action<Vector3, double> _spawnFloatingCoins;
+        readonly Action<Vector3, int> _awardDiamonds;
 
         readonly RectTransform _root;
         readonly Image _background;
@@ -31,11 +32,14 @@ namespace NannyInc.Prototype
         // Drives the squash-and-stretch. 1 = just tapped, decays to 0.
         float _punch;
 
-        public StationCard(Transform parent, Station station, Wallet wallet, Action<Vector3, double> spawnFloatingCoins)
+        public StationCard(Transform parent, Station station, Wallet wallet,
+                           Action<Vector3, double> spawnFloatingCoins,
+                           Action<Vector3, int> awardDiamonds)
         {
             _station = station;
             _wallet = wallet;
             _spawnFloatingCoins = spawnFloatingCoins;
+            _awardDiamonds = awardDiamonds;
 
             _background = UiKit.Box(parent, "Card_" + station.Name, Theme.Card);
             _root = _background.rectTransform;
@@ -56,10 +60,10 @@ namespace NannyInc.Prototype
             UiKit.Anchor(_icon.rectTransform, new Vector2(0f, 0.34f), new Vector2(0.26f, 1f), new Vector4(22, 12, 12, 22));
 
             _nameLabel = UiKit.Label(_root, "Name", station.Name, 40, Theme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Anchor(_nameLabel.rectTransform, new Vector2(0.28f, 0.76f), new Vector2(0.66f, 1f), new Vector4(0, 0, 0, 22));
+            UiKit.Anchor(_nameLabel.rectTransform, new Vector2(0.28f, 0.76f), new Vector2(0.62f, 1f), new Vector4(0, 0, 0, 22));
 
-            _levelLabel = UiKit.Label(_root, "Level", "", 34, Theme.TextDim, TextAnchor.MiddleRight);
-            UiKit.Anchor(_levelLabel.rectTransform, new Vector2(0.66f, 0.76f), new Vector2(1f, 1f), new Vector4(0, 0, 22, 22));
+            _levelLabel = UiKit.Label(_root, "Level", "", 30, Theme.TextDim, TextAnchor.MiddleRight);
+            UiKit.Anchor(_levelLabel.rectTransform, new Vector2(0.62f, 0.76f), new Vector2(1f, 1f), new Vector4(0, 0, 22, 22));
 
             var track = UiKit.Box(_root, "ProgressTrack", Theme.Track);
             UiKit.Anchor(track.rectTransform, new Vector2(0.28f, 0.58f), new Vector2(1f, 0.72f), new Vector4(0, 0, 22, 0));
@@ -78,6 +82,7 @@ namespace NannyInc.Prototype
 
             _upgradeButton = UiKit.TextButton(_root, "Upgrade", "", 30, Theme.Upgrade, out _upgradeCaption);
             UiKit.Anchor((RectTransform)_upgradeButton.transform, new Vector2(0.02f, 0.05f), new Vector2(0.49f, 0.32f));
+
             // Press-and-hold to keep buying, instead of one tap per level.
             HoldRepeatButton.Attach(_upgradeButton.gameObject, OnUpgrade);
 
@@ -93,14 +98,23 @@ namespace NannyInc.Prototype
 
         void OnUpgrade()
         {
+            if (_station.IsMaxed) return;
             if (!_wallet.TrySpend(_station.UpgradeCost)) return;
 
             bool milestone = _station.NextLevelIsMilestone;
             _station.Upgrade();
 
-            if (milestone) _punch = 2f;                        // milestones always punch hard
-            else if (_punch < 0.35f) _punch = 1f;              // during a hold, pulse instead of
-                                                               // restarting the squash every frame
+            if (milestone)
+            {
+                // Every x2 pays a diamond. This is the whole diamond economy:
+                // the number a house is worth falls out of its level cap.
+                _punch = 2f;
+                _awardDiamonds(_root.position, 1);
+            }
+            else if (_punch < 0.35f)
+            {
+                _punch = 1f;   // during a hold, pulse instead of restarting the
+            }                  // squash every frame
         }
 
         void OnHireHelper()
@@ -125,15 +139,20 @@ namespace NannyInc.Prototype
             float progress = _station.IsBusy ? Mathf.Clamp01(_station.Progress) : 0f;
             _progressFill.anchorMax = new Vector2(progress, 1f);
 
-            _levelLabel.text = _station.MilestoneMultiplier > 1
-                ? "Lv " + _station.Level + "   x" + _station.MilestoneMultiplier
-                : "Lv " + _station.Level;
-            _levelLabel.color = _station.MilestoneMultiplier > 1 ? Theme.Coin : Theme.TextDim;
+            RefreshLevelLabel();
 
             _incomeLabel.text = Num.Money(_station.IncomePerBaby) + " / baby";
 
-            _upgradeCaption.text = "UPGRADE\n" + Num.Money(_station.UpgradeCost);
-            _upgradeButton.interactable = _wallet.CanAfford(_station.UpgradeCost);
+            if (_station.IsMaxed)
+            {
+                _upgradeCaption.text = "MAXED";
+                _upgradeButton.interactable = false;
+            }
+            else
+            {
+                _upgradeCaption.text = "UPGRADE\n" + Num.Money(_station.UpgradeCost);
+                _upgradeButton.interactable = _wallet.CanAfford(_station.UpgradeCost);
+            }
 
             if (_station.HasHelper)
             {
@@ -152,7 +171,29 @@ namespace NannyInc.Prototype
             float squash = 1f - 0.05f * Mathf.Sin(_punch * Mathf.PI);
             _root.localScale = new Vector3(1f / squash, squash, 1f);
 
-            _background.color = Color.Lerp(Theme.Card, Theme.CardHot, Mathf.Clamp01(_punch));
+            Color idle = _station.IsComplete ? Theme.CardDone : Theme.Card;
+            _background.color = Color.Lerp(idle, Theme.CardHot, Mathf.Clamp01(_punch));
+        }
+
+        void RefreshLevelLabel()
+        {
+            string level = "Lv " + _station.Level + " / " + _station.MaxLevel;
+
+            if (_station.IsComplete)
+            {
+                _levelLabel.text = "COMPLETE";
+                _levelLabel.color = Theme.Upgrade;
+            }
+            else if (_station.MilestoneMultiplier > 1)
+            {
+                _levelLabel.text = level + "   x" + _station.MilestoneMultiplier;
+                _levelLabel.color = Theme.Coin;
+            }
+            else
+            {
+                _levelLabel.text = level;
+                _levelLabel.color = Theme.TextDim;
+            }
         }
     }
 }

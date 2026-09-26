@@ -7,13 +7,33 @@ namespace NannyInc.Prototype
     {
         public double Coins { get; private set; }
 
+        /// <summary>Coins earned since entering the current house. Drives the house goal.</summary>
+        public double EarnedThisHouse { get; private set; }
+
         /// <summary>Fires with the signed delta: +12 on earn, -40 on spend.</summary>
         public event Action<double> Changed;
 
         public void Add(double amount)
         {
             Coins += amount;
+            if (amount > 0d) EarnedThisHouse += amount;
             Changed?.Invoke(amount);
+        }
+
+        /// <summary>Wipes run state for a new house. Spending does not reduce EarnedThisHouse.</summary>
+        public void ResetForNewHouse(double startingCoins)
+        {
+            Coins = startingCoins;
+            EarnedThisHouse = 0d;
+            Changed?.Invoke(0d);
+        }
+
+        /// <summary>Restores a loaded save without counting it as fresh earnings.</summary>
+        public void Restore(double coins, double earnedThisHouse)
+        {
+            Coins = coins;
+            EarnedThisHouse = earnedThisHouse;
+            Changed?.Invoke(0d);
         }
 
         public bool CanAfford(double amount) => Coins >= amount;

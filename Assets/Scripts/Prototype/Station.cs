@@ -10,8 +10,16 @@ namespace NannyInc.Prototype
     /// </summary>
     public class Station
     {
+        /// <summary>
+        /// Levels that double the station's output. Each one reached is worth a
+        /// diamond, so the milestone ladder doubles as the diamond economy.
+        /// How far a station climbs this ladder is set by the house's level cap.
+        /// </summary>
+        public static readonly int[] Milestones = { 10, 25, 50, 100, 150, 200, 250 };
+
         public readonly string Name;
         public readonly Color Color;
+        public readonly int MaxLevel;
 
         readonly double _baseIncome;
         readonly double _baseCost;
@@ -23,13 +31,14 @@ namespace NannyInc.Prototype
         /// <summary>0..1 while a baby is being cared for; -1 when idle.</summary>
         public float Progress { get; private set; } = -1f;
 
-        public Station(string name, Color color, double baseIncome, double baseCost, float serveSeconds)
+        public Station(string name, Color color, double baseIncome, double baseCost, float serveSeconds, int maxLevel)
         {
             Name = name;
             Color = color;
             _baseIncome = baseIncome;
             _baseCost = baseCost;
             _serveSeconds = serveSeconds;
+            MaxLevel = maxLevel;
         }
 
         // Cost climbs exponentially, income only linearly. That gap is what makes
@@ -39,14 +48,53 @@ namespace NannyInc.Prototype
         public double UpgradeCost => _baseCost * Math.Pow(CostGrowth, Level - 1);
         public double HelperCost => _baseCost * 25.0;
 
-        /// <summary>The x2 jumps at level 10 and 25 that break the slowdown.</summary>
-        public int MilestoneMultiplier => Level >= 25 ? 4 : Level >= 10 ? 2 : 1;
+        public bool IsMaxed => Level >= MaxLevel;
 
-        public bool NextLevelIsMilestone => Level + 1 == 10 || Level + 1 == 25;
+        /// <summary>Maxed out *and* automated. The house is finished when every station is.</summary>
+        public bool IsComplete => IsMaxed && HasHelper;
+
+        /// <summary>x2 for every milestone level reached so far.</summary>
+        public int MilestoneMultiplier
+        {
+            get
+            {
+                int doublings = 0;
+                for (int i = 0; i < Milestones.Length; i++)
+                    if (Level >= Milestones[i]) doublings++;
+                return 1 << doublings;
+            }
+        }
+
+        /// <summary>True when the next upgrade crosses a milestone -- worth a diamond.</summary>
+        public bool NextLevelIsMilestone
+        {
+            get
+            {
+                int next = Level + 1;
+                for (int i = 0; i < Milestones.Length; i++)
+                    if (Milestones[i] == next) return true;
+                return false;
+            }
+        }
+
+        /// <summary>How many milestones this station can reach before hitting the house cap.</summary>
+        public int MilestonesAvailable
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < Milestones.Length; i++)
+                    if (Milestones[i] <= MaxLevel) count++;
+                return count;
+            }
+        }
 
         public double IncomePerBaby => _baseIncome * Level * MilestoneMultiplier;
         public float ServeSeconds => _serveSeconds;
         public bool IsBusy => Progress >= 0f;
+
+        /// <summary>Income per second if this station never sits idle -- used for offline earnings.</summary>
+        public double IncomePerSecond => IncomePerBaby / _serveSeconds;
 
         public bool TryStartCare()
         {
@@ -55,8 +103,20 @@ namespace NannyInc.Prototype
             return true;
         }
 
-        public void Upgrade() => Level++;
+        public void Upgrade()
+        {
+            if (IsMaxed) return;
+            Level++;
+        }
+
         public void HireHelper() => HasHelper = true;
+
+        /// <summary>Puts a loaded save back into this station.</summary>
+        public void Restore(int level, bool hasHelper)
+        {
+            Level = Mathf.Clamp(level, 1, MaxLevel);
+            HasHelper = hasHelper;
+        }
 
         /// <summary>Advances time. Returns the coins earned this frame (0 if nothing finished).</summary>
         public double Tick(float deltaTime)
