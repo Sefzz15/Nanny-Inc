@@ -14,10 +14,10 @@ namespace NannyInc.Prototype
         static string BackupPath => SavePath + ".bak";
 
         /// <summary>Fraction of active income earned while away.</summary>
-        public const double OfflineRate = 0.5d;
+        public static double OfflineRate => Balance.Current.offlineRate;
 
         /// <summary>Offline earnings stop accruing after this long (upgradeable with diamonds later).</summary>
-        public static readonly TimeSpan OfflineCap = TimeSpan.FromHours(2);
+        public static TimeSpan OfflineCap => TimeSpan.FromHours(Balance.Current.offlineCapHours);
 
         public static void Save(SaveData data)
         {
@@ -112,7 +112,8 @@ namespace NannyInc.Prototype
             // Negative means the device clock moved backwards. Treat as zero.
             if (away < TimeSpan.Zero) return TimeSpan.Zero;
 
-            return away > OfflineCap ? OfflineCap : away;
+            TimeSpan cap = OfflineCap;
+            return away > cap ? cap : away;
         }
     }
 }

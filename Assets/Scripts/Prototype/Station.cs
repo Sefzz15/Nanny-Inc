@@ -15,7 +15,7 @@ namespace NannyInc.Prototype
         /// diamond, so the milestone ladder doubles as the diamond economy.
         /// How far a station climbs this ladder is set by the house's level cap.
         /// </summary>
-        public static readonly int[] Milestones = { 10, 25, 50, 100, 150, 200, 250 };
+        public static int[] Milestones => Balance.Current.milestones;
 
         public readonly string Name;
         public readonly Color Color;
@@ -43,10 +43,8 @@ namespace NannyInc.Prototype
 
         // Cost climbs exponentially, income only linearly. That gap is what makes
         // progress slow down on its own -- section 5 of the plan.
-        const double CostGrowth = 1.15;
-
-        public double UpgradeCost => _baseCost * Math.Pow(CostGrowth, Level - 1);
-        public double HelperCost => _baseCost * 25.0;
+        public double UpgradeCost => _baseCost * Math.Pow(Balance.Current.costGrowth, Level - 1);
+        public double HelperCost => _baseCost * Balance.Current.helperCostMultiplier;
 
         public bool IsMaxed => Level >= MaxLevel;
 

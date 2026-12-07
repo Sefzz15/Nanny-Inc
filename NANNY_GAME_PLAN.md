@@ -92,6 +92,10 @@ The feedback must feel bigger than the action. All of this is **code** (DOTween)
 
 Build the economy in a **spreadsheet before coding**.
 
+> All tunable numbers live in `Assets/Resources/balance.json`, loaded by
+> `BalanceConfig.cs`. Change balance there, not in C# — see section 19 for why
+> this matters more than picking the right starting values.
+
 - **Upgrade cost** grows exponentially: `cost = baseCost × growth^level`, growth ≈ **1.07–1.15**
 - **Income** grows slower than cost → progression naturally slows
 - **Milestone multipliers** (×2 at level 10/25/50/100) create sudden jumps = dopamine moments
@@ -134,7 +138,7 @@ Build the economy in a **spreadsheet before coding**.
 | **Housing tools** | The house itself | Faster washing machine, bigger bottle warmer, extra crib slot |
 
 Housing tools are the category that touches the *house* rather than the nanny,
-so they stack with house upgrades (section 19C) instead of competing with them.
+so they stack with house upgrades (section 20C) instead of competing with them.
 - **Duplicates** level up the item you already own
 - **Pity timer:** guaranteed Epic every X chests
 - **Legal:** if chests can be bought with real money (even via gems), Google Play requires showing the **drop odds**
@@ -144,10 +148,10 @@ so they stack with house upgrades (section 19C) instead of competing with them.
 ## 8. Gems & Permanent Upgrades
 
 **Gem sources.** The main one is **milestones**: every ×2 a station reaches pays
-1 diamond, so the diamond economy falls straight out of the level caps in section 19B.
+1 diamond, so the diamond economy falls straight out of the level caps in section 20B.
 Then: finishing a house (bonus), achievements, rewarded ads, daily login, events, purchases.
 
-**Gem sinks — permanent upgrades (carry over forever).** Full checklist in section 19.
+**Gem sinks — permanent upgrades (carry over forever).** Full checklist in section 20.
 - Global income multiplier
 - Tips worth more
 - Tip jar capacity / auto-collect
@@ -285,7 +289,7 @@ what only you can do.
 
 **Graphics:** colored rounded boxes, circles, and emoji (👩 🍼 👶 🛁 😴 🧸 🐱 🐶 🎁 💎 👽).
 
-**Prototype scope** (live status — full detail in section 19):
+**Prototype scope** (live status — full detail in section 20):
 - [x] Station upgrades + milestone ×2 boosts
 - [x] Helpers (managers)
 - [x] Save / load + offline earnings
@@ -410,7 +414,65 @@ A real backend is only needed for leaderboards, trading, multiplayer, etc. — n
 
 ---
 
-## 19. Feature-Complete Checklist
+## 19. What the Finished Genre Looks Like
+
+Static teardown of **Eatventure 1.54** (Unity IL2CPP, 163 MB). Read as a map of
+where this genre ends up, not a target for version one.
+
+> Mechanics and balance numbers are not copyrightable and studying a competitor
+> is ordinary practice. Their art, audio and code **are** copyrighted and none of
+> it belongs in this project.
+
+### The single most important finding: their numbers are not in the app
+
+The build ships `FirebaseRemoteConfig`, `ExperimentDefinition`, `ExperimentsConfig`
+— and a named experiment called **`EasierRestaurantDifficultyExperimentBalancing`**.
+
+Balance is fetched from a server and **A/B tested against live players**. They ship
+several difficulty curves at once and keep whichever retains better.
+
+**What follows from that:**
+- There is no analytically correct cost curve. The market leader does not know it either — they measure it.
+- Copying a competitor's constants is pointless even if you could extract them, because those constants are tuned to *their* players and content.
+- Balance must be **data, not code**. Ours now lives in `Assets/Resources/balance.json`; the eventual upgrade is to fetch that same JSON from a server so a rebalance is a push, not a store update.
+- Build the ability to change numbers *before* worrying which numbers are right.
+
+### Systems confirmed present
+
+| Area | Evidence in their build |
+|---|---|
+| Upgrade split | `AllItemProfitUpgrades`, `AddItemCookSpeedUpgrades` — profit and speed are **separate** tracks per station |
+| Growth | `CalculateGeometricGrowthCapacity`, `CostReduction` |
+| Prestige | `GetNextRestaurantPrice`, `BuyNextRestaurantButton`, `EnterNextRestaurant` |
+| Save tiers | `FoodDeliverySavegameResetOnNewRestaurantSystem`, `GemsByAdsResetOnRestaurantEnterSystem` |
+| Tips | `ChanceForCustomersToLeaveATip`, `AssignedTipSlot`, `BotTipAutoCollectSystem`, `CollectAllTips` |
+| Ad boost | `AdBoostDurationMultiplier`, `AdBoostMultiplierMultiplier`, `AdBoostIsWorthMore` |
+| Offline | `CalculateIdleCashProduction`, `CollectRewardedIdleCash`, `ApplyOfflineSavegameMigration` |
+| House upgrades | `SubAreaUnlockUpgrade`, `TableCountUpgradeData` |
+| Items | Pets with **merging** (`PetSelectedForMerge`), equipment levels, chests with bulk buy |
+| Live ops | Achievement pass, event tiers and badges, discovery events, adventures, global leaderboard |
+
+**Our permanent upgrade list (section 20E) matches theirs almost exactly** — ad boost
+duration, ad boost multiplier, tips worth more, tip auto-collect. That list was
+derived independently and lands on the same set, which is good evidence it is right.
+
+### Where their design differs from ours — worth deciding on
+
+1. **You *buy* the next restaurant** (`GetNextRestaurantPrice`). Progression is gated by a purchase, not purely by completing the place. We currently gate on "max everything". They may well use both; ours is a deliberate choice, not an oversight.
+2. **Tips are probabilistic** — not every customer tips. That is a tuning lever, and it makes tip upgrades feel meaningful rather than being flat income.
+3. **Station upgrades split into profit and speed.** We have one generic upgrade. Splitting doubles the decisions per station without doubling the content.
+4. **Pets merge** rather than only levelling from duplicates.
+
+### Scale warning
+
+Their metadata file alone is 17 MB, with ~3,700 distinct live-ops symbols, built on
+an ECS architecture by a funded studio over several years. The gap between this
+prototype and that build is measured in years. Chasing the feature list before the
+core loop is proven fun is the standard way a solo project dies.
+
+---
+
+## 20. Feature-Complete Checklist
 
 Everything between the current prototype and a shippable game. Ordered so each
 group unblocks the next — **saving comes first**, because "go to a new house" is
@@ -561,14 +623,15 @@ economy just spreads the problem.
 - [x] Offline earnings from helpers, 50% rate, 2 h cap, welcome-back popup
 - [x] House completion (all stations maxed + automated) → diamonds → next house
 - [x] Squash-and-stretch, colour flash, floating payouts, easing coin counter
+- [x] All economy constants externalised to `Resources/balance.json` (tunable without recompiling)
 
 ---
 
-## 20. Next Steps
+## 21. Next Steps
 
 1. Finish the setup checklist (section 11) — **Android Build Support is the long pole**
 2. Get the prototype onto a real phone; judge tap feel with a thumb, not a mouse
 3. Build the economy spreadsheet (section 5) — the prototype's numbers are placeholders
-4. Build saving (19A), then the new-house loop (19B)
-5. Then parents, babies and needs (19E)
+4. Build saving (20A), then the new-house loop (20B)
+5. Then parents, babies and needs (20F)
 

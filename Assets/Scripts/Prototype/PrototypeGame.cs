@@ -25,8 +25,6 @@ namespace NannyInc.Prototype
             new GameObject("PrototypeGame").AddComponent<PrototypeGame>();
         }
 
-        const float AutosaveSeconds = 30f;
-
         readonly Wallet _wallet = new Wallet();
         readonly List<StationCard> _cards = new List<StationCard>();
         List<Station> _stations = new List<Station>();
@@ -77,7 +75,7 @@ namespace NannyInc.Prototype
             RefreshHeader(dt);
 
             _autosaveTimer += dt;
-            if (_autosaveTimer >= AutosaveSeconds)
+            if (_autosaveTimer >= Balance.Current.autosaveSeconds)
             {
                 _autosaveTimer = 0f;
                 SaveNow();
