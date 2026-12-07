@@ -1,0 +1,22 @@
+{
+  "costGrowth": 1.15,
+  "helperCostMultiplier": 25.0,
+  "milestones": [10, 25, 50, 100, 150, 200, 250],
+
+  "houseScale": 9.0,
+  "startingCash": 20.0,
+  "levelCaps": [25, 50, 150, 150, 250],
+  "completionBonusBase": 5,
+  "completionBonusPerHouse": 3,
+
+  "offlineRate": 0.5,
+  "offlineCapHours": 2.0,
+
+  "autosaveSeconds": 30.0,
+
+  "stations": [
+    { "name": "Bottle", "color": "F6A6C1", "baseIncome": 4.0,  "baseCost": 12.0,  "serveSeconds": 1.2 },
+    { "name": "Diaper", "color": "7ED6C4", "baseIncome": 14.0, "baseCost": 90.0,  "serveSeconds": 2.0 },
+    { "name": "Bath",   "color": "6FB3F2", "baseIncome": 55.0, "baseCost": 700.0, "serveSeconds": 3.2 }
+  ]
+}
